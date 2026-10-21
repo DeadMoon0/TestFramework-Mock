@@ -20,7 +20,7 @@ public static class MockRunExtensions
     /// <typeparam name="TService">The replaced service.</typeparam>
     /// <param name="run">The run.</param>
     /// <returns>The double, frozen with its run.</returns>
-    public static MockInstance<TService> Mock<TService>(this TimelineRun run)
+    public static MockInstance<TService> Mock<TService>(this IRunView run)
         where TService : class
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -44,7 +44,7 @@ public static class MockRunExtensions
     /// <param name="run">The run.</param>
     /// <param name="label">The step label.</param>
     /// <returns>The returned value.</returns>
-    public static TResult HostResult<TResult>(this TimelineRun run, string label)
+    public static TResult HostResult<TResult>(this IRunView run, string label)
     {
         ArgumentNullException.ThrowIfNull(run);
 
