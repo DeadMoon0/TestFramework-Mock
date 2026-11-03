@@ -38,10 +38,10 @@ public class HostCallTests(ITestOutputHelper output)
             .Trigger(MockExt.Host((ReportService service) => service.Remove("old.txt"))).Label("remove")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.Delete("old.txt")));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.Delete("old.txt")));
+        });
     }
 
     [Fact]
@@ -51,10 +51,10 @@ public class HostCallTests(ITestOutputHelper output)
             .Trigger(MockExt.Host((CancellableReportService service, CancellationToken cancellation) => service.TokenCanBeCancelledAsync(cancellation))).Label("token")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.True(run.HostResult<bool>("token"));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            Assert.True(run.HostResult<bool>("token"));
+        });
     }
 
     [Fact]
@@ -67,11 +67,13 @@ public class HostCallTests(ITestOutputHelper output)
                 .Label("wait").WithTimeout(TimeSpan.FromMilliseconds(300))
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        StepResultGeneric result = run.Step("wait").LastResult;
-        Assert.Equal(StepState.Timeout, result.State);
-        Assert.DoesNotContain("still running", result.Exception?.Message ?? string.Empty);
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            StepResultGeneric result = run.Step("wait").LastResult;
+            Assert.Equal(StepState.Timeout, result.State);
+            Assert.DoesNotContain("still running", result.Exception?.Message ?? string.Empty);
+        });
     }
 
     [Fact]
@@ -85,11 +87,11 @@ public class HostCallTests(ITestOutputHelper output)
             .Trigger(MockExt.Host((DisposalLog log) => log.Disposed)).Label("disposed")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.NotEqual(run.HostResult<Guid>("first"), run.HostResult<Guid>("second"));
-        Assert.Equal(2, run.HostResult<int>("disposed"));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            Assert.NotEqual(run.HostResult<Guid>("first"), run.HostResult<Guid>("second"));
+            Assert.Equal(2, run.HostResult<int>("disposed"));
+        });
     }
 
     [Fact]
@@ -100,13 +102,13 @@ public class HostCallTests(ITestOutputHelper output)
             .Trigger(MockExt.Host((ReportService service) => service.Remove("a.txt"))).Label("remove")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-        run.EnsureRanToCompletion();
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            FrameworkConfigurationException wrongType = Assert.Throws<FrameworkConfigurationException>(() => run.HostResult<string>("save"));
+            Assert.Contains("MockCallResult<Boolean>", wrongType.Message);
 
-        FrameworkConfigurationException wrongType = Assert.Throws<FrameworkConfigurationException>(() => run.HostResult<string>("save"));
-        Assert.Contains("MockCallResult<Boolean>", wrongType.Message);
-
-        FrameworkConfigurationException noValue = Assert.Throws<FrameworkConfigurationException>(() => run.HostResult<bool>("remove"));
-        Assert.Contains("EmptyStepResultContext", noValue.Message);
+            FrameworkConfigurationException noValue = Assert.Throws<FrameworkConfigurationException>(() => run.HostResult<bool>("remove"));
+            Assert.Contains("EmptyStepResultContext", noValue.Message);
+        });
     }
 }

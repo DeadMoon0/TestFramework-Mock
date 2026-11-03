@@ -56,11 +56,11 @@ Timeline timeline = Timeline.Create()
     .FindArtifact("sentMail", new MockArtifactFinder("sentMail"))
     .Build();
 
-TimelineRun run = await timeline.SetupRun().SetEnv(environment).RunAsync();
-
-run.EnsureRanToCompletion();
-Assert.True(run.HostResult<bool>("register"));
-Assert.Equal(1, run.Mock<IMailSender>().CountCalls(m => m.SendAsync("ada@example.com", MockArg.Any<string>())));
+await timeline.SetupRun().SetEnv(environment).RunAsync(run =>
+{
+    Assert.True(run.HostResult<bool>("register"));
+    Assert.Equal(1, run.Mock<IMailSender>().CountCalls(m => m.SendAsync("ada@example.com", MockArg.Any<string>())));
+});
 ```
 
 Three rules shape everything else:

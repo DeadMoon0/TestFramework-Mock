@@ -27,8 +27,8 @@
     Use MockArg.Any<T>() for arguments the test does not care about and exact values for the ones it does; keep setups from overlapping.
     Return Task or Task<T> from Host lambdas for async services; the step then finishes when the call does.
     Give every published identity a name that says what it is, and one identity per pack.
-    Assert on calls with run.Mock<T>().CountCalls(...) and on returned values with run.HostResult<T>(label).
-    Label Host steps with .Label(...) so their results can be read after the run.
+    Assert on calls with run.Mock<T>().CountCalls(...) and on returned values with run.HostResult<T>(label), inside the RunAsync(run => ...) callback.
+    Label Host steps with .Label(...) so their results can be read in the RunAsync(run => ...) callback.
 </best_practices>
 
 <api_hints>

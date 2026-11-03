@@ -107,11 +107,11 @@ public class AritiesTests(ITestOutputHelper output)
             services.AddSingleton<ReportService>();
         }).Include<FileStorePack>();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.True(run.HostResult<bool>("save"));
-        Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("from-variable.txt")));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            Assert.True(run.HostResult<bool>("save"));
+            Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("from-variable.txt")));
+        });
     }
 
     [Fact]
@@ -130,11 +130,11 @@ public class AritiesTests(ITestOutputHelper output)
             services.AddSingleton<AsyncReportService>();
         }).Include<FileStorePack>();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.True(run.HostResult<bool>("save"));
-        Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("awaited.txt")));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            Assert.True(run.HostResult<bool>("save"));
+            Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("awaited.txt")));
+        });
     }
 
     private static string ShapeOf(Type call)
@@ -173,11 +173,12 @@ public class AritiesTests(ITestOutputHelper output)
         });
 
         System.Diagnostics.Stopwatch elapsed = System.Diagnostics.Stopwatch.StartNew();
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        // The call saw its step's deadline fire and chose to return; what it returned is the step's result.
-        Assert.True(run.HostResult<bool>("work"));
-        Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(5), $"The call did not stop with its token ({elapsed.Elapsed}).");
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            // The call saw its step's deadline fire and chose to return; what it returned is the step's result.
+            Assert.True(run.HostResult<bool>("work"));
+            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(5), $"The call did not stop with its token ({elapsed.Elapsed}).");
+        });
     }
 
     private static void AssertSingleGenericOverload(Type type, string methodName, int arity)

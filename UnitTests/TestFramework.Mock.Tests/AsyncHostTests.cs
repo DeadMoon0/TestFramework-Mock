@@ -35,11 +35,11 @@ public class AsyncHostTests(ITestOutputHelper output)
             .Trigger(MockExt.Host((AsyncReportService service) => service.SaveAsync("report.txt"))).Label("save")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.True(run.HostResult<bool>("save"));
-        Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("report.txt")));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            Assert.True(run.HostResult<bool>("save"));
+            Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("report.txt")));
+        });
     }
 
     [Fact]
@@ -49,10 +49,10 @@ public class AsyncHostTests(ITestOutputHelper output)
             .Trigger(MockExt.Host(async (AsyncReportService service) => { await service.TouchAsync("touched.txt"); })).Label("touch")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("touched.txt")));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("touched.txt")));
+        });
     }
 
     [Fact]
@@ -62,12 +62,14 @@ public class AsyncHostTests(ITestOutputHelper output)
             .Trigger(MockExt.Host((AsyncReportService service) => service.FailAsync())).Label("fail")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        StepResultGeneric result = run.Step("fail").LastResult;
-        Assert.Equal(StepState.Error, result.State);
-        InvalidOperationException failure = Assert.IsType<InvalidOperationException>(result.Exception);
-        Assert.Equal("failed after the first await", failure.Message);
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            StepResultGeneric result = run.Step("fail").LastResult;
+            Assert.Equal(StepState.Error, result.State);
+            InvalidOperationException failure = Assert.IsType<InvalidOperationException>(result.Exception);
+            Assert.Equal("failed after the first await", failure.Message);
+        });
     }
 
     [Fact]

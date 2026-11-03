@@ -55,11 +55,11 @@ Timeline timeline = Timeline.Create()
     .FindArtifact("sentMail", new MockArtifactFinder("sentMail"))
     .Build();
 
-TimelineRun run = await timeline.SetupRun().SetEnv(environment).RunAsync();
-
-run.EnsureRanToCompletion();
-bool registered = run.HostResult<bool>("register");
-int sent = run.Mock<IMailSender>().CountCalls(m => m.SendAsync("ada@example.com", MockArg.Any<string>()));
+await timeline.SetupRun().SetEnv(environment).RunAsync(run =>
+{
+    bool registered = run.HostResult<bool>("register");
+    int sent = run.Mock<IMailSender>().CountCalls(m => m.SendAsync("ada@example.com", MockArg.Any<string>()));
+});
 object? mail = run.ArtifactStore.GetMockArtifact("sentMail").Last.Payload;   // "ada@example.com: Welcome"
 ```
 
@@ -225,7 +225,7 @@ Timeline timeline = Timeline.Create()
         (string email, SignupService signup) => signup.RegisterAsync(email))).Label("register")
     .Build();
 
-TimelineRun run = await timeline.SetupRun()
+await timeline.SetupRun()
     .AddVariable("email", "grace@example.com")
     .SetEnv(environment)
     .RunAsync();

@@ -34,21 +34,21 @@ public class MockEnvironmentTests(ITestOutputHelper output)
     [Fact]
     public async Task TheHostedCallRuns_AgainstThePacksDouble_NotTheRealDependency()
     {
-        TimelineRun run = await _timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.True(run.HostResult<bool>("save"));
-        Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("report.txt")));
+        await _timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            Assert.True(run.HostResult<bool>("save"));
+            Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("report.txt")));
+        });
     }
 
     [Fact]
     public async Task TheFinishedRun_SaysWhichPackStoodWhere()
     {
-        TimelineRun run = await _timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.True(run.EffectiveSettings.TryGet(MockResourceKinds.Host, typeof(IFileStore).FullName!, out string? pack));
-        Assert.Equal(nameof(FileStorePack), pack);
+        await _timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            Assert.True(run.EffectiveSettings.TryGet(MockResourceKinds.Host, typeof(IFileStore).FullName!, out string? pack));
+            Assert.Equal(nameof(FileStorePack), pack);
+        });
     }
 
     [Fact]
@@ -57,15 +57,15 @@ public class MockEnvironmentTests(ITestOutputHelper output)
         // The records close with the run, not with the host's teardown. A late call - the system under test
         // still doing background work - is answered and dropped from the record, never thrown into the system
         // under test's thread, where nobody would observe it and it could take the test process down.
-        TimelineRun run = await _timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-        run.EnsureRanToCompletion();
+        await _timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            MockInstance<IFileStore> mock = run.Mock<IFileStore>();
 
-        MockInstance<IFileStore> mock = run.Mock<IFileStore>();
-
-        Assert.True(mock.Object.CreateFile("after-the-run.txt"));
-        Assert.Single(mock.RecordedCalls);
-        Assert.True(mock.TryGetLatestPublish("createdFile", out object? payload));
-        Assert.Equal("report.txt", payload);
+            Assert.True(mock.Object.CreateFile("after-the-run.txt"));
+            Assert.Single(mock.RecordedCalls);
+            Assert.True(mock.TryGetLatestPublish("createdFile", out object? payload));
+            Assert.Equal("report.txt", payload);
+        });
     }
 
     [Fact]
@@ -73,25 +73,28 @@ public class MockEnvironmentTests(ITestOutputHelper output)
     {
         // This timeline finds nothing, so the payload is recorded where the double left it and the
         // run's artifact store never hears of it - as with a file nobody went looking for.
-        TimelineRun run = await _timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-        run.EnsureRanToCompletion();
-
-        Assert.True(run.Mock<IFileStore>().TryGetLatestPublish("createdFile", out object? payload));
-        Assert.Equal("report.txt", payload);
-        Assert.DoesNotContain(run.ArtifactStore.GetAll(), artifact => artifact.Identifier.Identifier == "createdFile");
+        await _timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            Assert.True(run.Mock<IFileStore>().TryGetLatestPublish("createdFile", out object? payload));
+            Assert.Equal("report.txt", payload);
+            Assert.DoesNotContain(run.ArtifactStore.GetAll(), artifact => artifact.Identifier.Identifier == "createdFile");
+        });
     }
 
     [Fact]
     public async Task TwoRuns_GetTwoDoubles_NothingLeaksBetweenThem()
     {
         MockEnvironment environment = CreateEnvironment();
-        TimelineRun first = await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-        TimelineRun second = await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        first.EnsureRanToCompletion();
-        second.EnsureRanToCompletion();
-        Assert.NotSame(first.Mock<IFileStore>(), second.Mock<IFileStore>());
-        Assert.Single(second.Mock<IFileStore>().RecordedCalls);
+        object? firstDouble = null;
+        await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(first =>
+        {
+            firstDouble = first.Mock<IFileStore>();
+        });
+        await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(second =>
+        {
+            Assert.NotSame(firstDouble, second.Mock<IFileStore>());
+            Assert.Single(second.Mock<IFileStore>().RecordedCalls);
+        });
     }
 
     [Fact]
@@ -142,10 +145,10 @@ public class MockEnvironmentTests(ITestOutputHelper output)
             .Build();
         MockEnvironment environment = MockEnvironment.For(services => services.AddSingleton(typeof(Repository<>)));
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.Equal("repository of String", run.HostResult<string>("describe"));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            Assert.Equal("repository of String", run.HostResult<string>("describe"));
+        });
     }
 
     [Fact]
@@ -163,12 +166,12 @@ public class MockEnvironmentTests(ITestOutputHelper output)
             services.AddSingleton<KeyedReportService>();
         }).Include<FileStorePack>();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("a.txt")));
-        Assert.True(run.EffectiveSettings.TryGet(MockResourceKinds.Host, $"{typeof(IFileStore).FullName}[archive]", out string? pack));
-        Assert.Equal(nameof(FileStorePack), pack);
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("a.txt")));
+            Assert.True(run.EffectiveSettings.TryGet(MockResourceKinds.Host, $"{typeof(IFileStore).FullName}[archive]", out string? pack));
+            Assert.Equal(nameof(FileStorePack), pack);
+        });
     }
 
     [Fact]
@@ -182,13 +185,14 @@ public class MockEnvironmentTests(ITestOutputHelper output)
             services.AddSingleton<ReportService>();
         }).Include<CountingPack>();
 
-        TimelineRun first = await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-        TimelineRun second = await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        first.EnsureRanToCompletion();
-        second.EnsureRanToCompletion();
-        Assert.True(first.HostResult<bool>("save"));
-        Assert.True(second.HostResult<bool>("save"));
+        await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(first =>
+        {
+            Assert.True(first.HostResult<bool>("save"));
+        });
+        await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(second =>
+        {
+            Assert.True(second.HostResult<bool>("save"));
+        });
     }
 
     [Fact]
@@ -197,7 +201,7 @@ public class MockEnvironmentTests(ITestOutputHelper output)
         // Damage without the seal: a later Include silently changed what the next runs hosted, and raced
         // with runs already reading the pack list.
         MockEnvironment environment = CreateEnvironment();
-        (await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync()).EnsureRanToCompletion();
+        await _timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
 
         Assert.Same(environment, environment.Include<FileStorePack>());
         FrameworkConfigurationException refusal = Assert.Throws<FrameworkConfigurationException>(() => environment.Include<AuditLogPack>());
@@ -219,13 +223,13 @@ public class MockEnvironmentTests(ITestOutputHelper output)
             services.AddSingleton<FlushingReportService>();
         }).Include<FileStorePack>();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        MockInstance<IFileStore> mock = run.Mock<IFileStore>();
-        Assert.Equal(1, mock.CountCalls(f => f.CreateFile("flushed-on-dispose.txt")));
-        Assert.All(mock.RecordedCalls, call => Assert.True(call.Matched));
-        Assert.True(mock.Object.CreateFile("after-the-run.txt"));
-        Assert.Equal(0, mock.CountCalls(f => f.CreateFile("after-the-run.txt")));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            MockInstance<IFileStore> mock = run.Mock<IFileStore>();
+            Assert.Equal(1, mock.CountCalls(f => f.CreateFile("flushed-on-dispose.txt")));
+            Assert.All(mock.RecordedCalls, call => Assert.True(call.Matched));
+            Assert.True(mock.Object.CreateFile("after-the-run.txt"));
+            Assert.Equal(0, mock.CountCalls(f => f.CreateFile("after-the-run.txt")));
+        });
     }
 }

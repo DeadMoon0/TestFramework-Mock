@@ -79,12 +79,12 @@ public class ReadmeSamplesTests
             .FindArtifact("sentMail", new MockArtifactFinder("sentMail"))
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.True(run.HostResult<bool>("register"));
-        Assert.Equal(1, run.Mock<IMailSender>().CountCalls(m => m.SendAsync("ada@example.com", MockArg.Any<string>())));
-        Assert.Equal("ada@example.com: Welcome", run.ArtifactStore.GetMockArtifact("sentMail").Last.Payload);
+        await timeline.SetupRun().SetEnv(environment).RunAsync(run =>
+        {
+            Assert.True(run.HostResult<bool>("register"));
+            Assert.Equal(1, run.Mock<IMailSender>().CountCalls(m => m.SendAsync("ada@example.com", MockArg.Any<string>())));
+            Assert.Equal("ada@example.com: Welcome", run.ArtifactStore.GetMockArtifact("sentMail").Last.Payload);
+        });
     }
 
     // Mirrors the "Calling The System Under Test" sample in TestFramework.Mock/README.md.
@@ -103,13 +103,13 @@ public class ReadmeSamplesTests
                 (string email, SignupService signup) => signup.RegisterAsync(email))).Label("register")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun()
+        await timeline.SetupRun()
             .AddVariable("email", "grace@example.com")
             .SetEnv(environment)
-            .RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.Equal(1, run.Mock<IMailSender>().CountCalls(m => m.SendAsync("grace@example.com", MockArg.Any<string>())));
+            .RunAsync(run =>
+            {
+                Assert.Equal(1, run.Mock<IMailSender>().CountCalls(m => m.SendAsync("grace@example.com", MockArg.Any<string>())));
+            });
     }
 
     // Mirrors the "Taking A Later Look" sample in TestFramework.Mock/README.md.
@@ -129,12 +129,12 @@ public class ReadmeSamplesTests
             .CaptureArtifactVersion("sentMail")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.Equal(2, run.ArtifactStore.GetMockArtifact("sentMail").VersionCount);
-        Assert.Equal("ada@example.com: Welcome", run.ArtifactStore.GetMockArtifact("sentMail").First.Payload);
-        Assert.Equal("grace@example.com: Welcome", run.ArtifactStore.GetMockArtifact("sentMail").Last.Payload);
+        await timeline.SetupRun().SetEnv(environment).RunAsync(run =>
+        {
+            Assert.Equal(2, run.ArtifactStore.GetMockArtifact("sentMail").VersionCount);
+            Assert.Equal("ada@example.com: Welcome", run.ArtifactStore.GetMockArtifact("sentMail").First.Payload);
+            Assert.Equal("grace@example.com: Welcome", run.ArtifactStore.GetMockArtifact("sentMail").Last.Payload);
+        });
     }
 
     // Mirrors the void and cancellation-token bullets under "Calling The System Under Test" in TestFramework.Mock/README.md.
@@ -153,10 +153,10 @@ public class ReadmeSamplesTests
             .Trigger(MockExt.Host((SignupService signup) => signup.Forget("ada@example.com"))).Label("forget")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.True(run.HostResult<bool>("register"));
+        await timeline.SetupRun().SetEnv(environment).RunAsync(run =>
+        {
+            Assert.True(run.HostResult<bool>("register"));
+        });
     }
 
     [Fact]

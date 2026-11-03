@@ -44,10 +44,10 @@ public class MockCompositionTests(ITestOutputHelper output)
         MockEnvironment environment = MockEnvironment.For(services => services.AddSingleton<ReportService>())
             .IncludeAdditional<FileStorePack>();
 
-        TimelineRun run = await _saveReport.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("report.txt")));
+        await _saveReport.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            Assert.Equal(1, run.Mock<IFileStore>().CountCalls(f => f.CreateFile("report.txt")));
+        });
     }
 
     [Fact]
@@ -97,9 +97,7 @@ public class MockCompositionTests(ITestOutputHelper output)
                 services.AddSingleton<IAuditLog, NullAuditLog>();
         }).Include<FileStorePack>();
 
-        TimelineRun run = await _saveReport.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        TimelineRunFailedException failure = Assert.Throws<TimelineRunFailedException>(run.EnsureRanToCompletion);
+        TimelineRunFailedException failure = await Assert.ThrowsAsync<TimelineRunFailedException>(() => _saveReport.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync());
         Assert.Contains(failure.FailedSteps, step =>
             step.StepException?.Message.Contains("registered different services", StringComparison.Ordinal) == true
             && step.StepException.Message.Contains(nameof(IAuditLog), StringComparison.Ordinal));
@@ -113,12 +111,14 @@ public class MockCompositionTests(ITestOutputHelper output)
             .Build();
         MockEnvironment environment = MockEnvironment.For(services => services.AddSingleton<NeedsAClock>());
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        FrameworkConfigurationException refusal = Assert.IsType<FrameworkConfigurationException>(run.Step("now").LastResult.Exception);
-        Assert.Contains(nameof(NeedsAClock), refusal.Message, StringComparison.Ordinal);
-        Assert.Contains(nameof(IClock), refusal.Message, StringComparison.Ordinal);
-        Assert.Contains(refusal.RecoverySteps, step => step.Contains("AddLogging()", StringComparison.Ordinal));
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            FrameworkConfigurationException refusal = Assert.IsType<FrameworkConfigurationException>(run.Step("now").LastResult.Exception);
+            Assert.Contains(nameof(NeedsAClock), refusal.Message, StringComparison.Ordinal);
+            Assert.Contains(nameof(IClock), refusal.Message, StringComparison.Ordinal);
+            Assert.Contains(refusal.RecoverySteps, step => step.Contains("AddLogging()", StringComparison.Ordinal));
+        });
     }
 
     [Fact]
@@ -130,10 +130,12 @@ public class MockCompositionTests(ITestOutputHelper output)
             .Build();
         MockEnvironment environment = MockEnvironment.For(services => services.AddSingleton<RefusesToStart>());
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        InvalidOperationException failure = Assert.IsType<InvalidOperationException>(run.Step("now").LastResult.Exception);
-        Assert.Equal("The system under test refused to start.", failure.Message);
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            InvalidOperationException failure = Assert.IsType<InvalidOperationException>(run.Step("now").LastResult.Exception);
+            Assert.Equal("The system under test refused to start.", failure.Message);
+        });
     }
 
     [Fact]
@@ -152,13 +154,13 @@ public class MockCompositionTests(ITestOutputHelper output)
             services.AddSingleton<ReportService>();
         }).Include<FileStorePack>();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync();
-
-        run.EnsureRanToCompletion();
-        MockInstance<IFileStore> mock = run.Mock<IFileStore>();
-        Assert.Equal(calls, mock.RecordedCalls.Count);
-        Assert.Equal(calls, mock.RecordedCalls.Select(call => call.Sequence).Distinct().Count());
-        Assert.Equal(calls, mock.RecordedCalls.Select(call => call.Arguments[0]).Distinct().Count());
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(environment).RunAsync(run =>
+        {
+            MockInstance<IFileStore> mock = run.Mock<IFileStore>();
+            Assert.Equal(calls, mock.RecordedCalls.Count);
+            Assert.Equal(calls, mock.RecordedCalls.Select(call => call.Sequence).Distinct().Count());
+            Assert.Equal(calls, mock.RecordedCalls.Select(call => call.Arguments[0]).Distinct().Count());
+        });
     }
 
     public interface IClock

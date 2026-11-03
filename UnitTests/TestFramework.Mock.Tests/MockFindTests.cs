@@ -42,17 +42,17 @@ public class MockFindTests(ITestOutputHelper output)
             .CaptureArtifactVersion("createdFile")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            ArtifactInstance<MockCapturedArtifactDescriber, MockCapturedArtifactData, MockCapturedArtifactReference> artifact =
+                run.ArtifactStore.GetArtifact<MockCapturedArtifactDescriber, MockCapturedArtifactData, MockCapturedArtifactReference>("createdFile");
 
-        run.EnsureRanToCompletion();
-        ArtifactInstance<MockCapturedArtifactDescriber, MockCapturedArtifactData, MockCapturedArtifactReference> artifact =
-            run.ArtifactStore.GetArtifact<MockCapturedArtifactDescriber, MockCapturedArtifactData, MockCapturedArtifactReference>("createdFile");
-
-        // Found, looked at again with nothing new (a look reads, it does not drain), then looked at
-        // after the second call.
-        Assert.Equal(3, artifact.VersionCount);
-        Assert.Equal("first.txt", artifact.First.Payload);
-        Assert.Equal("second.txt", artifact.Last.Payload);
+            // Found, looked at again with nothing new (a look reads, it does not drain), then looked at
+            // after the second call.
+            Assert.Equal(3, artifact.VersionCount);
+            Assert.Equal("first.txt", artifact.First.Payload);
+            Assert.Equal("second.txt", artifact.Last.Payload);
+        });
     }
 
     [Fact]
@@ -63,10 +63,10 @@ public class MockFindTests(ITestOutputHelper output)
             .Trigger(MockExt.Host((ReportService service) => service.Save("late.txt"))).Label("save")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.DoesNotContain(run.ArtifactStore.GetAll(), artifact => artifact.Identifier.Identifier == "createdFile");
+        await timeline.SetupRun(null, output.WriteLine).SetEnv(CreateEnvironment()).RunAsync(run =>
+        {
+            Assert.DoesNotContain(run.ArtifactStore.GetAll(), artifact => artifact.Identifier.Identifier == "createdFile");
+        });
     }
 
     [Fact]
