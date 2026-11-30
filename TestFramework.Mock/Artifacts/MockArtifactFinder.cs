@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 
 using TestFramework.Core.Artifacts;
+using TestFramework.Core.Steps.Options;
 using TestFramework.Core.Logging;
 using TestFramework.Core.Steps;
 
@@ -32,6 +33,12 @@ public sealed class MockArtifactFinder(string identity)
         }
 
         return Task.FromResult<ArtifactFinderResult?>(new ArtifactFinderResult(new MockCapturedArtifactReference(identity)));
+    }
+
+    /// <inheritdoc />
+    public override void DeclareIO(StepIOContract contract)
+    {
+        // A mock is found by its identity, which is fixed when the finder is made; it reads no variable.
     }
 
     /// <summary>
