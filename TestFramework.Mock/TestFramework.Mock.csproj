@@ -16,7 +16,7 @@
 		<RepositoryUrl>https://github.com/DeadMoon0/TestFramework-Mock.git</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
 		<Copyright>Copyright (c) DeadMoon0 2026</Copyright>
-		<PackageReleaseNotes>Needs TestFramework.Core 0.8.0. The run handles extend IRunView instead of TimelineRun, so they work inside the run builder's AfterStep and Assert checks as well as on the finished run; rebuild against this version.</PackageReleaseNotes>
+		<PackageReleaseNotes>Needs TestFramework.Core 0.8.0. The run handles take IRunView instead of TimelineRun, so they work in AssertAfterStep checks and in RunAsync's callback; rebuild code compiled against the previous version.</PackageReleaseNotes>
 	</PropertyGroup>
 
 	<ItemGroup>
